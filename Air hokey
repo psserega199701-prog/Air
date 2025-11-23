@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Neon Hockey Ultimate</title>
+    <meta name="theme-color" content="#00f7ff">
+    <link rel="apple-touch-icon" href="https://i.imgur.com/G354jU3.png"> <link rel="manifest" href="#manifest">
+    
+    <style>
+        /* ... (CSS код без изменений) ... */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: #050505; 
+            font-family: monospace;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        canvas { 
+            display: block; 
+            touch-action: none; 
+        }
+        
+        #menu, #endScreen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        h1 {
+            color: #fff;
+            text-shadow: 0 0 10px #0ff, 0 0 20px #0ff;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        h2 {
+            color: #fff;
+            font-size: 24px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+        }
+        
+        .game-btn {
+            background: transparent;
+            color: #fff;
+            border: 2px solid #fff;
+            padding: 20px 40px;
+            font-size: 22px;
+            margin: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 0 10px #fff;
+            transition: all 0.1s ease;
+        }
+
+        .game-btn:active {
+            background: #fff;
+            color: #000;
+        }
+        
+        #limit-controls {
+            display: flex;
+            margin-bottom: 25px;
+        }
+        
+        .limit-btn {
+            background: transparent;
+            color: #fff;
+            border: 1px solid #333;
+            padding: 10px 15px;
+            margin: 0 5px;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        
+        .limit-btn.active {
+            border-color: #0ff;
+            box-shadow: 0 0 8px #0ff;
+        }
+        
+        .color-selector {
+            display: flex;
+            margin-bottom: 10px;
+        }
+
+        .color-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin: 0 5px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: border 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .color-btn.active {
+            border: 3px solid #fff;
+            box-shadow: 0 0 10px var(--color-value); 
+        }
+
+        #backBtn {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid #fff;
+            color: #fff;
+            padding: 10px 20px;
+            z-index: 50;
+            font-size: 14px;
+            display: none;
+            border-radius: 5px;
+        }
+
+        #score {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%) rotate(-90deg);
+            color: #fff;
+            font-size: 30px;
+            pointer-events: none;
+            font-weight: bold;
+            text-shadow: 0 0 10px #fff, 0 0 20px #0ff;
+            opacity: 0.6;
+            z-index: 1;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <script id="manifest" type="application/json">
+    {
+      "name": "Neon Hockey Air",
+      "short_name": "NeonHockey",
+      "description": "2D Air Hockey game with neon graphics.",
+      "start_url": "./",
+      "display": "standalone", 
+      "background_color": "#050505",
+      "theme_color": "#00f7ff",
+      "icons": [
+        {"src": "https://i.imgur.com/G354jU3.png", "sizes": "192x192", "type": "image/png"},
+        {"src": "https://i.imgur.com/FwWn38u.png", "sizes": "512x512", "type": "image/png"}
+      ]
+    }
+    </script>
+
+    <div id="endScreen" style="display: none;">
+        <h1 id="winMessage"></h1>
+        <button id="btnMenu" class="game-btn">В МЕНЮ</button>
+    </div>
+
+    <div id="menu">
+        <h1>NEON HOCKEY</h1>
+        
+        <h2>Игрок 1 (НИЗ)</h2>
+        <div id="p1-color-controls" class="color-selector">
+            <button class="color-btn active" data-color="#00f7ff" style="background-color: #00f7ff; --color-value: #00f7ff;"></button>
+            <button class="color-btn" data-color="#ff0055" style="background-color: #ff0055; --color-value: #ff0055;"></button>
+            <button class="color-btn" data-color="#00ff88" style="background-color: #00ff88; --color-value: #00ff88;"></button>
+            <button class="color-btn" data-color="#ffff00" style="background-color: #ffff00; --color-value: #ffff00;"></button>
+        </div>
+
+        <h2>Игрок 2 (ВЕРХ / БОТ)</h2>
+        <div id="p2-color-controls" class="color-selector">
+            <button class="color-btn" data-color="#00f7ff" style="background-color: #00f7ff; --color-value: #00f7ff;"></button>
+            <button class="color-btn active" data-color="#ff0055" style="background-color: #ff0055; --color-value: #ff0055;"></button>
+            <button class="color-btn" data-color="#00ff88" style="background-color: #00ff88; --color-value: #00ff88;"></button>
+            <button class="color-btn" data-color="#ffff00" style="background-color: #ffff00; --color-value: #ffff00;"></button>
+        </div>
+
+        <h2>Лимит голов: <span id="limitDisplay">6</span></h2>
+        <div id="limit-controls">
+            <button class="limit-btn" data-limit="3">3</button>
+            <button class="limit-btn active" data-limit="6">6</button>
+            <button class="limit-btn" data-limit="12">12</button>
+        </div>
+        
+        <button id="btnAI" class="game-btn">1 Игрок</button>
+        <button id="btnPVP" class="game-btn">2 Игрока</button>
+    </div>
+
+    <div id="score">0 : 0</div>
+    <button id="backBtn">МЕНЮ</button>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    // --- РЕГИСТРАЦИЯ SERVICE WORKER (КРИТИЧНО ДЛЯ PWA) ---
+    // Этот код регистрирует "работника", который позволяет браузеру предлагать установку.
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('data:application/javascript;base64,c2VydmljZS13b3JrZXIgY29kZSBpcyBoZXJl', { scope: './' })
+            .then(registration => {
+                console.log('ServiceWorker registration successful with scope: ', registration.scope);
+            }, err => {
+                console.log('ServiceWorker registration failed: ', err);
+            });
+        });
+    }
+
+    // --- ИНИЦИАЛИЗАЦИЯ И КОНСТАНТЫ ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Глобальные переменные для размеров
+    let paddleRadius, puckRadius, goalWidth;
+
+    let gameRunning = false;
+    let gameMode = 'pvp';
+    let score1 = 0; 
+    let score2 = 0; 
+    let scoreLimit = 6; 
+    let audioCtx = null;
+    
+    const trailLength = 15; 
+    let puckTrail = [];
+    
+    // Структура данных с предыдущими позициями для расчета скорости
+    let puck = { x: 0, y: 0, prevX: 0, prevY: 0, vx: 0, vy: 0 };
+    let p1 = { x: 0, y: 0, prevX: 0, prevY: 0, color: '#00f7ff' }; 
+    let p2 = { x: 0, y: 0, prevX: 0, prevY: 0, color: '#ff0055' }; 
+    
+    // КОНСТАНТЫ ФИЗИКИ
+    const MAX_PUCK_SPEED = 18;       
+    const PADDLE_SPEED_LIMIT = 30;   
+    const SPEED_TRANSFER_MULTIPLIER = 1.1; 
+    const FRICTION = 0.985;          
+    const WALL_BOUNCE = 0.98;        
+
+    function setPlayerColor(player, color) {
+        if (player === 'p1') {
+            p1.color = color;
+        } else if (player === 'p2') {
+            p2.color = color;
+        }
+    }
+
+    // --- ФУНКЦИИ РАЗМЕРА И ПОЗИЦИИ ---
+    function calculateDimensions() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        const minDim = Math.min(canvas.width, canvas.height);
+        paddleRadius = minDim * 0.08; 
+        puckRadius = minDim * 0.05;
+        goalWidth = canvas.width * 0.4;
+    }
+
+    function setInitialPositions() {
+        puck.x = canvas.width / 2;
+        puck.y = canvas.height / 2;
+        puck.vx = 0;
+        puck.vy = 0;
+        puck.prevX = puck.x;
+        puck.prevY = puck.y;
+        
+        p1.x = canvas.width/2; 
+        p1.y = canvas.height * 0.85;
+        p1.prevX = p1.x; 
+        p1.prevY = p1.y;
+
+        p2.x = canvas.width/2; 
+        p2.y = canvas.height * 0.15;
+        p2.prevX = p2.x; 
+        p2.prevY = p2.y;
+        
+        puckTrail = [];
+    }
+
+    function resizeGame() {
+        calculateDimensions();
+        setInitialPositions(); 
+    }
+
+    // --- ОБРАБОТКА ВВОДА И КНОПОК ---
+    window.onload = function() {
+        resizeGame();
+        window.addEventListener('resize', resizeGame);
+        
+        // --- Логика выбора цвета и лимита ---
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            const color = btn.getAttribute('data-color');
+            const player = btn.closest('#p1-color-controls') ? 'p1' : 'p2';
+            const selectColor = () => {
+                setPlayerColor(player, color);
+                btn.closest('.color-selector').querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            };
+            btn.addEventListener('click', selectColor);
+            btn.addEventListener('touchstart', selectColor);
+        });
+        
+        document.querySelectorAll('.limit-btn').forEach(btn => {
+            const limit = parseInt(btn.getAttribute('data-limit'));
+            const setLimit = () => {
+                scoreLimit = limit;
+                document.getElementById('limitDisplay').innerText = limit;
+                document.querySelectorAll('.limit-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            };
+            btn.addEventListener('click', setLimit);
+            btn.addEventListener('touchstart', setLimit);
+        });
+        
+        // Кнопки старта и меню
+        const startAI = () => startGame('ai');
+        const startPVP = () => startGame('pvp');
+        const menuFunc = () => showMenu();
+
+        document.getElementById('btnAI').addEventListener('click', startAI);
+        document.getElementById('btnAI').addEventListener('touchstart', startAI);
+
+        document.getElementById('btnPVP').addEventListener('click', startPVP);
+        document.getElementById('btnPVP').addEventListener('touchstart', startPVP);
+        
+        document.getElementById('backBtn').addEventListener('click', menuFunc);
+        document.getElementById('backBtn').addEventListener('touchstart', menuFunc);
+        
+        document.getElementById('btnMenu').addEventListener('click', menuFunc);
+        document.getElementById('btnMenu').addEventListener('touchstart', menuFunc);
+        
+        loop();
+    };
+
+    // --- УПРАВЛЕНИЕ ---
+    let touchMap = new Map();
+
+    canvas.addEventListener('touchstart', handleTouch, {passive: false});
+    canvas.addEventListener('touchmove', handleTouch, {passive: false});
+    canvas.addEventListener('touchend', handleTouchEnd, {passive: false});
+    
+    function handleTouch(e) {
+        if (!gameRunning) return;
+        e.preventDefault(); 
+        
+        for (let t of e.touches) {
+            const touchId = t.identifier;
+
+            let targetPaddle;
+            if (gameMode === 'pvp') {
+                let isNewTouch = !touchMap.has(touchId);
+
+                if (isNewTouch) {
+                    const dist1 = Math.hypot(t.clientX - p1.x, t.clientY - p1.y);
+                    const dist2 = Math.hypot(t.clientX - p2.x, t.clientY - p2.y);
+                    targetPaddle = (dist1 < dist2) ? p1 : p2;
+                    touchMap.set(touchId, targetPaddle);
+                } else {
+                    targetPaddle = touchMap.get(touchId);
+                }
+            } else { 
+                if (t.clientY > canvas.height / 2) {
+                    targetPaddle = p1;
+                    touchMap.set(touchId, p1); 
+                } else {
+                    continue; 
+                }
+            }
+
+            if (targetPaddle) {
+                let newX = t.clientX;
+                let newY = t.clientY;
+                
+                newX = Math.max(paddleRadius, Math.min(canvas.width - paddleRadius, newX));
+                newY = Math.max(paddleRadius, Math.min(canvas.height - paddleRadius, newY));
+                
+                if (gameMode === 'ai' && targetPaddle === p1) {
+                    newY = Math.max(canvas.height/2 + paddleRadius, Math.min(canvas.height - paddleRadius, newY));
+                }
+
+                targetPaddle.x = newX;
+                targetPaddle.y = newY;
+            }
+        }
+    }
+
+    function handleTouchEnd(e) {
+        if (!gameRunning) return;
+        
+        for (let t of e.changedTouches) {
+            touchMap.delete(t.identifier);
+        }
+    }
+
+
+    // --- ИИ ---
+    function updateAI() {
+        let targetX = puck.x;
+        let targetY = puck.y < canvas.height/2 ? puck.y : canvas.height * 0.15;
+        
+        p2.x += (targetX - p2.x) * 0.11;
+        p2.y += (targetY - p2.y) * 0.11;
+
+        p2.y = Math.max(paddleRadius, Math.min(canvas.height/2 - paddleRadius, p2.y));
+        p2.x = Math.max(paddleRadius, Math.min(canvas.width - paddleRadius, p2.x));
+    }
+
+    // --- ОСНОВНОЕ ОБНОВЛЕНИЕ ---
+    function update() {
+        if (!gameRunning) return;
+        
+        puck.prevX = puck.x; 
+        puck.prevY = puck.y; 
+
+        p1.prevX = p1.x; 
+        p1.prevY = p1.y; 
+        p2.prevX = p2.x;
+        p2.prevY = p2.y;
+
+        if (gameMode === 'ai') {
+            updateAI(); 
+        }
+        
+        const limitPaddleSpeed = (p) => {
+            const dx = p.x - p.prevX;
+            const dy = p.y - p.prevY;
+            const speed = Math.hypot(dx, dy);
+
+            if (speed > PADDLE_SPEED_LIMIT) {
+                const ratio = PADDLE_SPEED_LIMIT / speed;
+                p.x = p.prevX + dx * ratio;
+                p.y = p.prevY + dy * ratio;
+            }
+        };
+        limitPaddleSpeed(p1);
+        limitPaddleSpeed(p2);
+
+        puck.x += puck.vx;
+        puck.y += puck.vy;
+
+        checkCollision(p1);
+        checkCollision(p2);
+        
+        handleWallsAndGoals();
+
+        puck.vx *= FRICTION;
+        puck.vy *= FRICTION;
+        
+        const currentSpeed = Math.hypot(puck.vx, puck.vy);
+        if (currentSpeed > MAX_PUCK_SPEED) {
+            const ratio = MAX_PUCK_SPEED / currentSpeed;
+            puck.vx *= ratio;
+            puck.vy *= ratio;
+        }
+
+        if (Math.hypot(puck.vx, puck.vy) > 0.5) {
+            puckTrail.unshift({ x: puck.x, y: puck.y });
+            if (puckTrail.length > trailLength) {
+                puckTrail.pop();
+            }
+        } else if (puckTrail.length > 0) {
+            puckTrail.pop();
+        }
+
+        document.getElementById('score').innerText = score2 + ' : ' + score1;
+    }
+
+    // --- СТОЛКНОВЕНИЯ ---
+    function checkCollision(p) {
+        
+        const paddleMoveX = p.x - p.prevX;
+        const paddleMoveY = p.y - p.prevY;
+
+        const A = {x: puck.prevX, y: puck.prevY};
+        const B = {x: puck.x, y: puck.y};
+        const C = {x: p.x, y: p.y};
+        const R = paddleRadius + puckRadius; 
+
+        const AB = {x: B.x - A.x, y: B.y - A.y};
+        const AC = {x: C.x - A.x, y: C.y - A.y};
+
+        const AB_sq = AB.x * AB.x + AB.y * AB.y;
+        
+        let t = (AB_sq > 0) ? (AC.x * AB.x + AC.y * AB.y) / AB_sq : 0; 
+
+        t = Math.max(0, Math.min(1, t));
+
+        const D = {x: A.x + t * AB.x, y: A.y + t * AB.y};
+        
+        const distSq = (C.x - D.x) * (C.x - D.x) + (C.y - D.y) * (C.y - D.y);
+
+        let collisionDetected = false;
+        let normalX, normalY, normalLen;
+
+        if (distSq < R * R) {
+            collisionDetected = true;
+            normalX = D.x - C.x;
+            normalY = D.y - C.y;
+            normalLen = Math.hypot(normalX, normalY);
+            
+            puck.x = D.x;
+            puck.y = D.y;
+        } else {
+            const dx = puck.x - p.x;
+            const dy = puck.y - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < R) {
+                collisionDetected = true;
+                normalX = dx;
+                normalY = dy;
+                normalLen = dist;
+            }
+        }
+
+        if (collisionDetected) {
+            const nx = normalX / normalLen;
+            const ny = normalY / normalLen;
+
+            const relVx = puck.vx - paddleMoveX; 
+            const relVy = puck.vy - paddleMoveY;
+            
+            const dot = relVx * nx + relVy * ny;
+
+            if (dot < 0) { 
+                const refVx = relVx - 2 * dot * nx;
+                const refVy = relVy - 2 * dot * ny;
+
+                puck.vx = refVx + paddleMoveX * SPEED_TRANSFER_MULTIPLIER;
+                puck.vy = refVy + paddleMoveY * SPEED_TRANSFER_MULTIPLIER;
+            } else {
+                 puck.vx += paddleMoveX * SPEED_TRANSFER_MULTIPLIER;
+                 puck.vy += paddleMoveY * SPEED_TRANSFER_MULTIPLIER;
+            }
+            
+            const newSpeed = Math.hypot(puck.vx, puck.vy);
+            if (newSpeed > MAX_PUCK_SPEED) {
+                const ratio = MAX_PUCK_SPEED / newSpeed;
+                puck.vx *= ratio;
+                puck.vy *= ratio;
+            }
+
+            const overlap = R - normalLen + 1;
+            puck.x += nx * overlap;
+            puck.y += ny * overlap;
+
+            playSound('hit');
+        }
+    }
+
+    // --- ГРАНИЦЫ И ВОРОТА (без изменений) ---
+    function handleWallsAndGoals() {
+        const inGoal = puck.x > (canvas.width - goalWidth)/2 && puck.x < (canvas.width + goalWidth)/2;
+
+        if (puck.y - puckRadius < 0) {
+            if (inGoal) {
+                score1++; 
+                playSound('goal');
+                if (score1 >= scoreLimit) { endGame('p1'); return; }
+                resetPuck();
+            } else {
+                puck.y = puckRadius;
+                puck.vy = -puck.vy * WALL_BOUNCE;
+                playSound('hit');
+            }
+        }
+        
+        if (puck.y + puckRadius > canvas.height) {
+            if (inGoal) {
+                score2++; 
+                playSound('goal');
+                if (score2 >= scoreLimit) { endGame(gameMode === 'ai' ? 'ai' : 'p2'); return; }
+                resetPuck();
+            } else {
+                puck.y = canvas.height - puckRadius;
+                puck.vy = -puck.vy * WALL_BOUNCE;
+                playSound('hit');
+            }
+        }
+        
+        if (puck.x - puckRadius < 0) {
+            puck.x = puckRadius;
+            puck.vx = -puck.vx * WALL_BOUNCE;
+            playSound('hit');
+        }
+        if (puck.x + puckRadius > canvas.width) {
+            puck.x = canvas.width - puckRadius;
+            puck.vx = -puck.vx * WALL_BOUNCE;
+            playSound('hit');
+        }
+    }
+
+    // --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (АУДИО, МЕНЮ, Отрисовка) ---
+    function initAudio() {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'hit') {
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'goal') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.linearRampToValueAtTime(600, now + 0.3);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.5);
+                osc.start(now); osc.stop(now + 0.5);
+            }
+        } catch(e) {}
+    }
+
+    function startGame(mode) {
+        initAudio();
+        gameMode = mode;
+        gameRunning = true;
+        score1 = 0; score2 = 0;
+        setInitialPositions(); 
+        touchMap.clear();
+
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('endScreen').style.display = 'none';
+        document.getElementById('score').style.display = 'block';
+        document.getElementById('backBtn').style.display = 'block';
+        document.getElementById('score').innerText = '0 : 0';
+    }
+
+    function showMenu() {
+        gameRunning = false;
+        document.getElementById('menu').style.display = 'flex';
+        document.getElementById('endScreen').style.display = 'none';
+        document.getElementById('score').style.display = 'none';
+        document.getElementById('backBtn').style.display = 'none';
+    }
+    
+    function endGame(winner) {
+        gameRunning = false;
+        let message = '';
+        let winColor = '';
+        
+        if (winner === 'p1') {
+            message = `ПОБЕДИЛ ИГРОК 1! (${score1} : ${score2})`;
+            winColor = p1.color;
+        } else if (winner === 'p2') {
+            message = `ПОБЕДИЛ ИГРОК 2! (${score2} : ${score1})`;
+            winColor = p2.color;
+        } else if (winner === 'ai') {
+            if (score1 > score2) {
+                message = `ТЫ ПОБЕДИЛ КОМПЬЮТЕР! (${score1} : ${score2})`;
+                winColor = p1.color;
+            } else {
+                message = `КОМПЬЮТЕР ПОБЕДИЛ! (${score2} : ${score1})`;
+                winColor = p2.color;
+            }
+        }
+        
+        document.getElementById('winMessage').innerText = message;
+        document.getElementById('winMessage').style.textShadow = `0 0 10px ${winColor}, 0 0 20px ${winColor}`; 
+        
+        document.getElementById('endScreen').style.display = 'flex';
+        document.getElementById('score').style.display = 'none';
+        document.getElementById('backBtn').style.display = 'none';
+    }
+
+    function resetPuck() {
+        setInitialPositions();
+    }
+
+    function draw() {
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = '#0ff';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = '#0ff';
+        ctx.shadowBlur = 25;
+        
+        ctx.beginPath();
+        ctx.rect(0, 0, canvas.width, canvas.height);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = '#333'; 
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 15]);
+        ctx.shadowColor = '#333';
+        ctx.shadowBlur = 10;
+        
+        const defenceRadius = canvas.height * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(0, canvas.height/2);
+        ctx.lineTo(canvas.width, canvas.height/2);
+        ctx.arc(canvas.width/2, canvas.height/2, paddleRadius * 1.5, 0, Math.PI * 2);
+        ctx.arc(canvas.width/2, defenceRadius, defenceRadius, 0, Math.PI, false);
+        ctx.arc(canvas.width/2, canvas.height - defenceRadius, defenceRadius, 0, Math.PI, true);
+        ctx.stroke();
+        
+        ctx.setLineDash([]);
+        ctx.shadowBlur = 0; 
+        
+        ctx.lineWidth = 5;
+        
+        ctx.strokeStyle = p2.color;
+        ctx.shadowColor = p2.color;
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.moveTo((canvas.width - goalWidth)/2, 0);
+        ctx.lineTo((canvas.width + goalWidth)/2, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = p1.color;
+        ctx.shadowColor = p1.color;
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.moveTo((canvas.width - goalWidth)/2, canvas.height);
+        ctx.lineTo((canvas.width + goalWidth)/2, canvas.height);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        for (let i = 0; i < puckTrail.length; i++) {
+            const p = puckTrail[i];
+            const size = puckRadius * (1 - i / trailLength);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.15 * (1 - i / trailLength)})`;
+            ctx.shadowColor = '#fff';
+            ctx.shadowBlur = 5;
+            ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+
+        ctx.beginPath();
+        ctx.arc(puck.x, puck.y, puckRadius, 0, Math.PI*2);
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = '#fff';
+        ctx.shadowBlur = 20;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        [p1, p2].forEach(p => drawPaddle(p));
+    }
+
+    function drawPaddle(p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, paddleRadius, 0, Math.PI*2);
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = p.color; 
+        ctx.shadowColor = p.color; 
+        ctx.shadowBlur = 35; 
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, paddleRadius/3, 0, Math.PI*2);
+        ctx.fillStyle = p.color; 
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+
+    // --- ЦИКЛ ---
+    function loop() {
+        if (gameRunning) update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+</script>
+</body>
+</html>
